@@ -1,39 +1,52 @@
 # Backend Engineering Handbook
 
-A practical, code-first handbook for building maintainable backend systems with C# and modern .NET. The repository brings together architecture notes, engineering patterns, runnable examples, tests, and technical decision records.
+A code-first handbook for building maintainable backend systems with C# and modern .NET. It combines concise engineering guides with runnable examples, architecture decisions and automated tests.
 
-## Focus areas
+## Featured implementation
 
-- Architecture: Clean Architecture, Domain-Driven Design, modular monoliths
-- ASP.NET Core: HTTP API design, middleware, validation and error handling
-- Data: Entity Framework Core, PostgreSQL, transactions, indexes and migrations
-- Distributed systems: messaging, idempotency, retries, outbox and caching
-- Security: OAuth 2.0, OpenID Connect, JWT and authorization
-- Quality: unit, integration and architecture testing, observability
-- Delivery: Docker and GitHub Actions
+[TaskFlow](samples/TaskFlow/README.md) is a .NET 8 backend that demonstrates Clean Architecture, EF Core + PostgreSQL, Docker Compose, migrations, a transactional outbox, unit tests and PostgreSQL-backed API integration tests.
 
-## Planned structure
+## Handbook topics
+
+| Area | What is covered |
+|---|---|
+| Architecture | [Clean Architecture](docs/architecture/README.md), DDD, modular monoliths and [order-processing case study](docs/architecture/real-world-order-processing.md) |
+| API design | HTTP resource modeling, pagination, validation and Problem Details |
+| Data | [EF Core + PostgreSQL](docs/data/ef-core-postgresql.md), transactions, indexing and migrations |
+| Distributed systems | Retries, idempotency, [transactional outbox](docs/distributed-systems/transactional-outbox.md), event delivery and sagas |
+| Security | OAuth 2.0, OIDC, [JWT and Keycloak guidance](docs/security/aspnet-core-jwt.md) |
+| Testing | Unit, integration and contract testing |
+| Observability | [Logs, metrics, traces and readiness](docs/observability/README.md) |
+| Delivery | Docker, Compose and GitHub Actions |
+
+## Quick start
+
+Requirements: .NET 8 SDK and Docker Compose.
+
+~~~bash
+docker compose -f samples/TaskFlow/compose.yaml up --build
+~~~
+
+Then open http://localhost:8080/health/ready. See the [TaskFlow runbook](samples/TaskFlow/README.md) for API examples, database setup, migrations and test commands.
+
+## Repository structure
 
 ~~~text
-docs/
-  architecture/
-  api-design/
-  data/
-  distributed-systems/
-  security/
-  testing/
-  decisions/
-samples/
-  TaskFlow/
-.github/
-  workflows/
+docs/                         Engineering guides and case studies
+samples/TaskFlow/
+  src/TaskFlow.Domain/        Business model and invariants
+  src/TaskFlow.Application/   Use cases and ports
+  src/TaskFlow.Infrastructure/EF Core, PostgreSQL and outbox
+  src/TaskFlow.Api/           HTTP and dependency composition
+  tests/                      Unit and integration tests
+.github/workflows/            CI workflows
 ~~~
 
 ## Engineering principles
 
 1. Keep business rules independent from frameworks and infrastructure.
 2. Make boundaries explicit without adding abstractions without a reason.
-3. Validate input at the application boundary and enforce invariants in the domain.
+3. Validate input at the edge and enforce invariants in the domain.
 4. Design for failure: timeouts, retries, idempotency and observability.
 5. Prefer explicit, testable behavior over hidden magic.
 6. Measure before optimizing.
@@ -41,14 +54,18 @@ samples/
 
 ## Roadmap
 
-- [x] Initialize repository and define engineering scope
-- [x] Add a first vertical-slice API example and test suite
-- [x] Add ASP.NET Core sample API with tests
-- [ ] Add PostgreSQL and EF Core persistence
-- [ ] Add messaging and transactional outbox example
-- [ ] Add security and observability examples
-- [ ] Add automated CI and contribution guidelines
+- [x] Establish handbook and engineering principles
+- [x] Build Clean Architecture sample API
+- [x] Add PostgreSQL persistence and EF Core migration
+- [x] Add Dockerfile and Docker Compose development stack
+- [x] Add unit and PostgreSQL-backed integration tests
+- [x] Add transactional outbox example
+- [x] Add security, observability and order-processing architecture guides
+- [x] Add CI for build, tests and container image build
+- [ ] Add a real broker adapter and idempotent consumer
+- [ ] Add OpenTelemetry exporter and dashboards
+- [ ] Add dedicated architecture fitness tests
 
-## License
+## Contributing
 
-MIT — see [LICENSE](LICENSE).
+See [CONTRIBUTING.md](CONTRIBUTING.md). MIT licensed — see [LICENSE](LICENSE).
