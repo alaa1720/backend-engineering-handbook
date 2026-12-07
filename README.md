@@ -4,7 +4,7 @@ A code-first handbook for building maintainable backend systems with C# and mode
 
 ## Featured implementation
 
-[TaskFlow](samples/TaskFlow/README.md) is a .NET 8 backend that demonstrates Clean Architecture, EF Core + PostgreSQL, Docker Compose, migrations, a transactional outbox, unit tests and PostgreSQL-backed API integration tests.
+[TaskFlow](samples/TaskFlow/README.md) is a .NET 8 backend demonstrating Clean Architecture, EF Core + PostgreSQL, a transactional outbox, durable RabbitMQ publishing, Docker Compose and automated tests.
 
 ## Handbook topics
 
@@ -13,9 +13,9 @@ A code-first handbook for building maintainable backend systems with C# and mode
 | Architecture | [Clean Architecture](docs/architecture/README.md), DDD, modular monoliths and [order-processing case study](docs/architecture/real-world-order-processing.md) |
 | API design | HTTP resource modeling, pagination, validation and Problem Details |
 | Data | [EF Core + PostgreSQL](docs/data/ef-core-postgresql.md), transactions, indexing and migrations |
-| Distributed systems | Retries, idempotency, [transactional outbox](docs/distributed-systems/transactional-outbox.md), event delivery and sagas |
+| Distributed systems | Retries, idempotency, [transactional outbox](docs/distributed-systems/transactional-outbox.md), RabbitMQ delivery and sagas |
 | Security | OAuth 2.0, OIDC, [JWT and Keycloak guidance](docs/security/aspnet-core-jwt.md) |
-| Testing | Unit, integration and contract testing |
+| Testing | Unit, architecture, PostgreSQL integration and RabbitMQ broker tests |
 | Observability | [Logs, metrics, traces and readiness](docs/observability/README.md) |
 | Delivery | Docker, Compose and GitHub Actions |
 
@@ -27,7 +27,7 @@ Requirements: .NET 8 SDK and Docker Compose.
 docker compose -f samples/TaskFlow/compose.yaml up --build
 ~~~
 
-Then open http://localhost:8080/health/ready. See the [TaskFlow runbook](samples/TaskFlow/README.md) for API examples, database setup, migrations and test commands.
+Then open http://localhost:8080/health/ready. RabbitMQ Management UI is available at http://localhost:15672 with local demo credentials `taskflow / taskflow`. See the [TaskFlow runbook](samples/TaskFlow/README.md) for API examples, broker configuration, database setup, migrations and test commands.
 
 ## Repository structure
 
@@ -36,7 +36,7 @@ docs/                         Engineering guides and case studies
 samples/TaskFlow/
   src/TaskFlow.Domain/        Business model and invariants
   src/TaskFlow.Application/   Use cases and ports
-  src/TaskFlow.Infrastructure/EF Core, PostgreSQL and outbox
+  src/TaskFlow.Infrastructure/EF Core, PostgreSQL, RabbitMQ and outbox
   src/TaskFlow.Api/           HTTP and dependency composition
   tests/                      Unit and integration tests
 .github/workflows/            CI workflows
@@ -60,9 +60,10 @@ samples/TaskFlow/
 - [x] Add Dockerfile and Docker Compose development stack
 - [x] Add unit and PostgreSQL-backed integration tests
 - [x] Add transactional outbox example
+- [x] Add durable RabbitMQ publisher with broker confirms
 - [x] Add security, observability and order-processing architecture guides
 - [x] Add CI for build, tests and container image build
-- [ ] Add a real broker adapter and idempotent consumer
+- [ ] Add an idempotent RabbitMQ consumer
 - [ ] Add OpenTelemetry exporter and dashboards
 - [x] Add dedicated architecture fitness tests
 
