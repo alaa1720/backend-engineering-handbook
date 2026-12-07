@@ -1,43 +1,51 @@
-using TaskFlow.Api;
+using Microsoft.EntityFrameworkCore;
+using TaskFlow.Application.Tasks;
+using TaskFlow.Infrastructure;
+using TaskFlow.Infrastructure.Persistence;
+using TaskFlow.Api.Endpoints;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<ITaskRepository, InMemoryTaskRepository>();
-builder.Services.AddSingleton<TaskService>();
+
+builder.Services.AddProblemDetails();
+builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddScoped<TaskService>();
 
 var app = builder.Build();
 
-app.MapGet("/health", () => Results.Ok(new { status = "healthy" }));
+app.UseExceptionHandler();
 
-app.MapGet("/api/tasks", (TaskService service) =>
-    Results.Ok(service.GetAll()));
-
-app.MapPost("/api/tasks", (CreateTaskRequest request, TaskService service) =>
+if (app.Configuration.GetValue<bool>("Database:ApplyMigrations"))
 {
-    var result = service.Create(request.Title);
-    return result.IsSuccess
-        ? Results.Created($"/api/tasks/{result.Value!.Id}", result.Value)
-        : Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            ["title"] = [result.Error!]
-        });
-});
+    await using var scope = app.Services.CreateAsyncScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<TaskFlowDbContext>();
+    await dbContext.Database.MigrateAsync();
+}
 
-app.MapGet("/api/tasks/{id:guid}", (Guid id, TaskService service) =>
+app.MapGet("/health/live", () => Results.Ok(new { status = "live" }))
+    .WithName("Liveness");
+
+app.MapGet("/health/ready", async (
+    TaskFlowDbContext dbContext,
+    CancellationToken cancellationToken) =>
 {
-    var task = service.Get(id);
-    return task is null ? Results.NotFound() : Results.Ok(task);
-});
+    try
+    {
+        return await dbContext.Database.CanConnectAsync(cancellationToken)
+            ? Results.Ok(new { status = "ready" })
+            : Results.Problem(
+                title: "Database is unavailable.",
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+    catch
+    {
+        return Results.Problem(
+            title: "Database is unavailable.",
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+}).WithName("Readiness");
 
-app.MapPost("/api/tasks/{id:guid}/complete", (Guid id, TaskService service) =>
-{
-    var result = service.Complete(id);
-    if (result.IsSuccess) return Results.Ok(result.Value);
-    return result.Error == "Task was not found."
-        ? Results.NotFound(new { error = result.Error })
-        : Results.Conflict(new { error = result.Error });
-});
+app.MapTaskEndpoints();
 
-app.Run();
+await app.RunAsync();
 
 public partial class Program { }
