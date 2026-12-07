@@ -66,7 +66,7 @@ PowerShell:
 
 ~~~powershell
 docker compose -f samples/TaskFlow/compose.yaml up -d postgres
-$env:TASKFLOW_TEST_CONNECTION="Host=localhost;Port=5432;Database=taskflow;Username=taskflow;Password=taskflow"
+$env:TASKFLOW_TEST_CONNECTION="Host=localhost;Port=5432;Database=taskflow_test;Username=taskflow;Password=taskflow"
 dotnet test samples/TaskFlow/TaskFlow.sln
 ~~~
 
