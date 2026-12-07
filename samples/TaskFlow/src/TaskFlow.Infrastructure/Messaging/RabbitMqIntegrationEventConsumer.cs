@@ -75,12 +75,14 @@ public sealed class RabbitMqIntegrationEventConsumer(
                 eventId, eventType, payload, cancellationToken);
 
             _channel!.BasicAck(delivery.DeliveryTag, multiple: false);
-            logger.LogInformation(
-                alreadyProcessed
-                    ? "Acknowledged duplicate integration event {MessageId}."
-                    : "Processed integration event {EventType} ({MessageId}).",
-                eventType,
-                messageId);
+            if (alreadyProcessed)
+            {
+                logger.LogInformation("Acknowledged duplicate integration event {MessageId}.", messageId);
+            }
+            else
+            {
+                logger.LogInformation("Processed integration event {EventType} ({MessageId}).", eventType, messageId);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
