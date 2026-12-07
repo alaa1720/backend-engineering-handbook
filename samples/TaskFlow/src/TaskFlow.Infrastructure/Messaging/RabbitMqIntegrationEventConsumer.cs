@@ -29,6 +29,7 @@ public sealed class RabbitMqIntegrationEventConsumer(
 
         _channel = connection.CreateModel();
         _channel.BasicQos(0, prefetchCount: 10, global: false);
+        _channel.ConfirmSelect();
         _channel.ExchangeDeclare(_exchange, ExchangeType.Topic, durable: true);
         _channel.QueueDeclare(_queue, durable: true, exclusive: false, autoDelete: false);
         _channel.QueueBind(_queue, _exchange, "#");
