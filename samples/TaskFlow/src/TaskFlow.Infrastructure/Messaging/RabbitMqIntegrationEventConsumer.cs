@@ -114,8 +114,8 @@ public sealed class RabbitMqIntegrationEventConsumer(
             }
             catch (Exception retryException)
             {
-                logger.LogError(retryException, "Could not route failed message; rejecting without requeue.");
-                _channel!.BasicNack(delivery.DeliveryTag, multiple: false, requeue: false);
+                logger.LogError(retryException, "Could not route failed message; returning it to the source queue.");
+                _channel!.BasicNack(delivery.DeliveryTag, multiple: false, requeue: true);
             }
         }
     }
