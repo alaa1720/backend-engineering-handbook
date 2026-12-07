@@ -137,7 +137,7 @@ public sealed class RabbitMqIntegrationEventConsumer(
         switch (eventType)
         {
             case "task.completed":
-                logger.LogInformation("Handling task.completed payload: {Payload}", payload);
+                await db.Database.ExecuteSqlInterpolatedAsync($@"INSERT INTO processed_integration_events (message_id, event_type, payload, processed_at) VALUES ({eventId}, {eventType}, {payload}, {DateTimeOffset.UtcNow});", cancellationToken);
                 break;
             default:
                 throw new InvalidOperationException($"No handler is registered for integration event '{eventType}'.");
@@ -165,7 +165,10 @@ public sealed class RabbitMqIntegrationEventConsumer(
             mandatory: true,
             basicProperties: properties,
             body: delivery.Body);
-        _channel.WaitForConfirms(TimeSpan.FromSeconds(5));
+        if (!_channel.WaitForConfirms(TimeSpan.FromSeconds(5)))
+        {
+            throw new InvalidOperationException("RabbitMQ did not confirm retry publish.");
+        }
         logger.LogWarning("Requeued message {MessageId} for retry {RetryCount}/{MaxRetries}.",
             properties.MessageId, retryCount, MaxRetries);
     }
@@ -220,6 +223,12 @@ public sealed class RabbitMqIntegrationEventConsumer(
             CREATE TABLE IF NOT EXISTS inbox_messages (
                 message_id uuid PRIMARY KEY,
                 event_type varchar(200) NOT NULL,
+                processed_at timestamp with time zone NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS processed_integration_events (
+                message_id uuid PRIMARY KEY,
+                event_type varchar(200) NOT NULL,
+                payload text NOT NULL,
                 processed_at timestamp with time zone NOT NULL
             );
             """, cancellationToken);
