@@ -1,0 +1,22 @@
+name: .NET
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet restore samples/TaskFlow/TaskFlow.sln
+      - run: dotnet build samples/TaskFlow/TaskFlow.sln --configuration Release --no-restore
+      - run: dotnet test samples/TaskFlow/TaskFlow.sln --configuration Release --no-build
