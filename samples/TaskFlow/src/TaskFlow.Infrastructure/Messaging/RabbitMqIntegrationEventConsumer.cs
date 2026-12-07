@@ -101,6 +101,9 @@ public sealed class RabbitMqIntegrationEventConsumer(
                 }
                 else
                 {
+                    var delay = TimeSpan.FromSeconds(Math.Pow(2, retryCount));
+                    logger.LogWarning("Waiting {RetryDelay} before retrying message {MessageId}.", delay, delivery.BasicProperties.MessageId);
+                    await Task.Delay(delay, cancellationToken);
                     PublishRetry(delivery, retryCount + 1);
                     _channel!.BasicAck(delivery.DeliveryTag, multiple: false);
                 }
