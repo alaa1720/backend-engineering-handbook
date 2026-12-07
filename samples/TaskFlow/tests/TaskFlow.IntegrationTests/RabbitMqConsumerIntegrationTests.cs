@@ -72,7 +72,8 @@ public sealed class RabbitMqConsumerIntegrationTests
             Assert.Equal(1, await CountRowsAsync(provider, "inbox_messages", eventId));
             Assert.Equal(1, await CountRowsAsync(provider, "processed_integration_events", eventId));
 
-            Publish(channel, exchange, "unsupported.event", Guid.NewGuid(), "{}");
+            var poisonEventId = Guid.NewGuid();
+            Publish(channel, exchange, "unsupported.event", poisonEventId, "{}");
             var deadLetter = await WaitForDeadLetterAsync(rabbitUri, dlq);
 
             Assert.NotNull(deadLetter);
@@ -80,6 +81,20 @@ public sealed class RabbitMqConsumerIntegrationTests
             Assert.Equal("max-retries-exceeded",
                 ReadHeaderString(deadLetter.BasicProperties.Headers!, "x-taskflow-dead-letter-reason"));
             Assert.Equal(3, Convert.ToInt32(deadLetter.BasicProperties.Headers!["x-taskflow-retry-count"]));
+            Assert.Equal(0, await CountRowsAsync(provider, "inbox_messages", poisonEventId));
+
+            var invalidProperties = channel.CreateBasicProperties();
+            invalidProperties.Persistent = true;
+            invalidProperties.MessageId = "not-a-guid";
+            invalidProperties.Type = "task.completed";
+            channel.BasicPublish(exchange, "task.completed", mandatory: true, invalidProperties,
+                Encoding.UTF8.GetBytes("{}"));
+            Assert.True(channel.WaitForConfirms(TimeSpan.FromSeconds(5)));
+
+            var invalidIdDeadLetter = await WaitForDeadLetterAsync(rabbitUri, dlq);
+            Assert.NotNull(invalidIdDeadLetter);
+            Assert.Equal("missing-or-invalid-message-id",
+                ReadHeaderString(invalidIdDeadLetter!.BasicProperties.Headers!, "x-taskflow-dead-letter-reason"));
         }
         finally
         {
