@@ -10,7 +10,7 @@ public static class TaskEndpoints
     {
         var group = endpoints.MapGroup("/api/tasks").WithTags("Tasks");
 
-        group.MapGet("/", async (
+        group.MapGet("", async (
             int? skip,
             int? take,
             TaskService service,
@@ -31,7 +31,7 @@ public static class TaskEndpoints
                 : Results.NotFound(new { error = result.Error });
         }).WithName("GetTask");
 
-        group.MapPost("/", async (
+        group.MapPost("", async (
             CreateTaskRequest request,
             TaskService service,
             CancellationToken cancellationToken) =>
