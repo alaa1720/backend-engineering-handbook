@@ -64,7 +64,7 @@ samples/TaskFlow/
 - [x] Add CI for build, tests and container image build
 - [ ] Add a real broker adapter and idempotent consumer
 - [ ] Add OpenTelemetry exporter and dashboards
-- [ ] Add dedicated architecture fitness tests
+- [x] Add dedicated architecture fitness tests
 
 ## Contributing
 
