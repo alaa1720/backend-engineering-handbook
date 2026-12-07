@@ -51,11 +51,6 @@ public static class DependencyInjection
             services.AddHostedService<OutboxDispatcher>();
         }
 
-        if (configuration.GetValue<bool>("RabbitMq:Consumer:Enabled"))
-        {
-            services.AddHostedService<RabbitMqIntegrationEventConsumer>();
-        }
-
         return services;
     }
 }
