@@ -21,12 +21,17 @@ public static class DependencyInjection
                 connectionString,
                 npgsql => npgsql.MigrationsAssembly(typeof(TaskFlowDbContext).Assembly.FullName)));
 
+        services.AddSingleton(TimeProvider.System);
         services.AddScoped<ITaskRepository, TaskRepository>();
         services.AddScoped<IOutboxRepository, OutboxRepository>();
         services.AddScoped<IUnitOfWork>(provider =>
             provider.GetRequiredService<TaskFlowDbContext>());
         services.AddScoped<IIntegrationEventPublisher, LoggingIntegrationEventPublisher>();
-        services.AddHostedService<OutboxDispatcher>();
+
+        if (configuration.GetValue<bool>("Outbox:Enabled"))
+        {
+            services.AddHostedService<OutboxDispatcher>();
+        }
 
         return services;
     }
