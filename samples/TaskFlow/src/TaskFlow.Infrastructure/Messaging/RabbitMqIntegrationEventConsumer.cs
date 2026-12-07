@@ -108,6 +108,10 @@ public sealed class RabbitMqIntegrationEventConsumer(
                     _channel!.BasicAck(delivery.DeliveryTag, multiple: false);
                 }
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // Leave the delivery unacknowledged so RabbitMQ can redeliver it after shutdown.
+            }
             catch (Exception retryException)
             {
                 logger.LogError(retryException, "Could not route failed message; rejecting without requeue.");
