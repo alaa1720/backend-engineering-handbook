@@ -80,7 +80,7 @@ public sealed class RabbitMqConsumerIntegrationTests
             Assert.Equal("{}", Encoding.UTF8.GetString(deadLetter!.Body));
             Assert.Equal("max-retries-exceeded",
                 ReadHeaderString(deadLetter.Headers, "x-taskflow-dead-letter-reason"));
-            Assert.Equal(3, Convert.ToInt32(deadLetter.BasicProperties.Headers!["x-taskflow-retry-count"]));
+            Assert.Equal(3, Convert.ToInt32(deadLetter.Headers["x-taskflow-retry-count"]));
             Assert.Equal(0, await CountRowsAsync(provider, "inbox_messages", poisonEventId));
 
             var invalidProperties = channel.CreateBasicProperties();
