@@ -46,6 +46,9 @@ services:
       RabbitMq__Uri: amqp://taskflow:taskflow@rabbitmq:5672/%2f
       RabbitMq__Exchange: taskflow.events
       RabbitMq__Queue: taskflow.events
+      RabbitMq__DeadLetterExchange: taskflow.events.dlx
+      RabbitMq__DeadLetterQueue: taskflow.events.dlq
+      RabbitMq__Consumer__Enabled: "true"
     ports:
       - "8080:8080"
     depends_on:
