@@ -20,10 +20,13 @@ Outbox Dispatcher
 RabbitMQ topic exchange ---> durable taskflow.events queue
                                       |
                                       v
+                              TaskFlow.Worker
+                                      |
+                                      v
                               Idempotent Consumer
                                       |
                                       v
-                              PostgreSQL inbox
+                         PostgreSQL inbox + handler effects
 
 Failed deliveries ---> bounded retries ---> durable dead-letter queue
 ~~~
@@ -54,7 +57,7 @@ API examples:
 - Create task: POST http://localhost:8080/api/tasks with JSON body `{"title":"Review an execution plan"}`
 - Complete task: POST http://localhost:8080/api/tasks/{id}/complete
 
-Completing a task writes its state change and outbox event in one PostgreSQL transaction. The background dispatcher publishes the JSON event to the durable `taskflow.events` topic exchange. RabbitMQ confirms the publish before the outbox record is marked processed. The hosted consumer receives messages with manual acknowledgements and a prefetch of one. It inserts the RabbitMQ message ID into the PostgreSQL `inbox_messages` table in the same transaction as its handler work. A duplicate message ID is skipped and acknowledged.
+Completing a task writes its state change and outbox event in one PostgreSQL transaction. The background dispatcher publishes the JSON event to the durable `taskflow.events` topic exchange. RabbitMQ confirms the publish before the outbox record is marked processed. A separately deployed `TaskFlow.Worker` receives messages with manual acknowledgements and a prefetch of one. It inserts the RabbitMQ message ID into the PostgreSQL `inbox_messages` table in the same transaction as its handler work. A duplicate message ID is skipped and acknowledged.
 
 Stop the stack:
 
@@ -100,7 +103,7 @@ $env:TASKFLOW_RABBITMQ_URI="amqp://taskflow:taskflow@localhost:5672/%2f"
 dotnet test samples/TaskFlow/TaskFlow.sln
 ~~~
 
-The integration fixture applies migrations and clears the sample tables before each API test. Never point it at a database containing data you need to keep. The RabbitMQ publisher integration test declares an isolated exchange and queue, publishes an event, and verifies the broker-delivered message properties and body. The consumer creates its inbox table idempotently at startup. Processing failures are republished with an incremented retry header up to three times; exhausted or invalid messages are published to the durable `taskflow.events.dlq` queue. Retry and dead-letter publishes use publisher confirms before the original delivery is acknowledged.
+The integration fixture applies migrations and clears the sample tables before each API test. Never point it at a database containing data you need to keep. The RabbitMQ publisher integration test declares an isolated exchange and queue, publishes an event, and verifies the broker-delivered message properties and body. The worker creates its inbox and processed-event tables idempotently at startup. Processing failures are republished with an incremented retry header up to three times; exhausted or invalid messages are published to the durable `taskflow.events.dlq` queue. Retry and dead-letter publishes use publisher confirms before the original delivery is acknowledged.
 
 ## Configuration
 
@@ -132,13 +135,14 @@ Review generated migration code before applying it. In production, apply schema 
 
 ## Delivery guarantees
 
-RabbitMQ exchange and queue are durable; messages are persistent; the publisher waits for broker confirms. The outbox remains at-least-once: a crash after broker confirmation but before the PostgreSQL processed marker commits can cause a duplicate. The publisher includes the outbox ID as AMQP `MessageId`; the consumer uses that ID as the primary key in its inbox table. The inbox insert and handler work share a PostgreSQL transaction, so a rolled-back handler does not leave a false processed marker. Messages are acknowledged only after the transaction commits. The sample handler currently demonstrates the `task.completed` integration-event boundary with structured logging; add domain-specific handlers there as the system grows.
+RabbitMQ exchange and queue are durable; messages are persistent; the publisher waits for broker confirms. The outbox remains at-least-once: a crash after broker confirmation but before the PostgreSQL processed marker commits can cause a duplicate. The publisher includes the outbox ID as AMQP `MessageId`; the consumer uses that ID as the primary key in its inbox table. The inbox insert and handler work share a PostgreSQL transaction, so a rolled-back handler does not leave a false processed marker. Messages are acknowledged only after the transaction commits. The `task.completed` handler persists a processed-event record in the same transaction as the inbox insert, providing a concrete, testable side effect.
 
 ## Project map
 
 - `src/TaskFlow.Domain`: task aggregate and invariants
 - `src/TaskFlow.Application`: use cases and persistence/messaging ports
 - `src/TaskFlow.Infrastructure`: EF Core, Npgsql, RabbitMQ publisher, idempotent consumer and outbox worker
-- `src/TaskFlow.Api`: HTTP endpoints and composition root
+- `src/TaskFlow.Api`: HTTP endpoints and API composition root
+- `src/TaskFlow.Worker`: independently hosted RabbitMQ consumer process and worker container
 - `tests/TaskFlow.Tests`: unit and architecture tests
-- `tests/TaskFlow.IntegrationTests`: PostgreSQL API and RabbitMQ broker integration tests
+- `tests/TaskFlow.IntegrationTests`: PostgreSQL API, RabbitMQ publisher, consumer idempotency, retry and dead-letter integration tests
