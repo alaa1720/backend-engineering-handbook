@@ -76,10 +76,9 @@ public sealed class RabbitMqConsumerIntegrationTests
             var deadLetter = await WaitForDeadLetterAsync(rabbitUri, dlq);
 
             Assert.NotNull(deadLetter);
+            Assert.Equal("{}", Encoding.UTF8.GetString(deadLetter!.Body.ToArray()));
             Assert.Equal("max-retries-exceeded",
-                Encoding.UTF8.GetString(deadLetter!.Body.ToArray()) == "{}"
-                    ? deadLetter.BasicProperties.Headers!["x-taskflow-dead-letter-reason"].ToString()
-                    : null);
+                ReadHeaderString(deadLetter.BasicProperties.Headers!, "x-taskflow-dead-letter-reason"));
             Assert.Equal(3, Convert.ToInt32(deadLetter.BasicProperties.Headers!["x-taskflow-retry-count"]));
         }
         finally
@@ -87,6 +86,17 @@ public sealed class RabbitMqConsumerIntegrationTests
             await consumer.StopAsync(CancellationToken.None);
             consumer.Dispose();
         }
+    }
+
+    private static string ReadHeaderString(IDictionary<string, object> headers, string key)
+    {
+        var value = headers[key];
+        return value switch
+        {
+            byte[] bytes => Encoding.UTF8.GetString(bytes),
+            string text => text,
+            _ => value.ToString() ?? string.Empty
+        };
     }
 
     private static void Publish(IModel channel, string exchange, string eventType, Guid id, string payload)
