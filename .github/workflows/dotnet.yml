@@ -67,5 +67,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build TaskFlow container
+      - name: Build TaskFlow API container
         run: docker build --file samples/TaskFlow/Dockerfile --tag taskflow-api:ci .
+
+      - name: Build TaskFlow Worker container
+        run: docker build --file samples/TaskFlow/src/TaskFlow.Worker/Dockerfile --tag taskflow-worker:ci .
