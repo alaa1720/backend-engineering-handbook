@@ -77,9 +77,9 @@ public sealed class RabbitMqConsumerIntegrationTests
             var deadLetter = await WaitForDeadLetterAsync(rabbitUri, dlq);
 
             Assert.NotNull(deadLetter);
-            Assert.Equal("{}", Encoding.UTF8.GetString(deadLetter!.Body.ToArray()));
+            Assert.Equal("{}", Encoding.UTF8.GetString(deadLetter!.Body));
             Assert.Equal("max-retries-exceeded",
-                ReadHeaderString(deadLetter.BasicProperties.Headers!, "x-taskflow-dead-letter-reason"));
+                ReadHeaderString(deadLetter.Headers, "x-taskflow-dead-letter-reason"));
             Assert.Equal(3, Convert.ToInt32(deadLetter.BasicProperties.Headers!["x-taskflow-retry-count"]));
             Assert.Equal(0, await CountRowsAsync(provider, "inbox_messages", poisonEventId));
 
@@ -94,7 +94,7 @@ public sealed class RabbitMqConsumerIntegrationTests
             var invalidIdDeadLetter = await WaitForDeadLetterAsync(rabbitUri, dlq);
             Assert.NotNull(invalidIdDeadLetter);
             Assert.Equal("missing-or-invalid-message-id",
-                ReadHeaderString(invalidIdDeadLetter!.BasicProperties.Headers!, "x-taskflow-dead-letter-reason"));
+                ReadHeaderString(invalidIdDeadLetter!.Headers, "x-taskflow-dead-letter-reason"));
         }
         finally
         {
@@ -160,15 +160,23 @@ public sealed class RabbitMqConsumerIntegrationTests
         });
     }
 
-    private static async Task<BasicGetResult?> WaitForDeadLetterAsync(string uri, string queue)
+    private sealed record DeadLetterMessage(byte[] Body, IDictionary<string, object> Headers);
+
+    private static async Task<DeadLetterMessage?> WaitForDeadLetterAsync(string uri, string queue)
     {
-        BasicGetResult? result = null;
+        DeadLetterMessage? result = null;
         await WaitUntilAsync(() =>
         {
             var factory = new ConnectionFactory { Uri = new Uri(uri) };
             using var connection = factory.CreateConnection("TaskFlow.Consumer.DLQ.Test");
             using var channel = connection.CreateModel();
-            result = channel.BasicGet(queue, autoAck: true);
+            var delivery = channel.BasicGet(queue, autoAck: true);
+            if (delivery is not null)
+            {
+                result = new DeadLetterMessage(
+                    delivery.Body.ToArray(),
+                    new Dictionary<string, object>(delivery.BasicProperties.Headers ?? new Dictionary<string, object>()));
+            }
             return Task.FromResult(result is not null);
         });
         return result;
