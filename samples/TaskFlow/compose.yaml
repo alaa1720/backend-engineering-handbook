@@ -8,7 +8,26 @@ services:
       POSTGRES_PASSWORD: taskflow
     ports:
       - "5432:5432"
-    volumes:
+      worker:
+    build:
+      context: ../..
+      dockerfile: samples/TaskFlow/src/TaskFlow.Worker/Dockerfile
+    container_name: taskflow-worker
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      ConnectionStrings__TaskFlow: Host=postgres;Port=5432;Database=taskflow;Username=taskflow;Password=taskflow
+      RabbitMq__Uri: amqp://taskflow:taskflow@rabbitmq:5672/%2f
+      RabbitMq__Exchange: taskflow.events
+      RabbitMq__Queue: taskflow.events
+      RabbitMq__DeadLetterExchange: taskflow.events.dlx
+      RabbitMq__DeadLetterQueue: taskflow.events.dlq
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
       - taskflow-postgres-data:/var/lib/postgresql/data
       - ../../docker/postgres/01-create-test-db.sql:/docker-entrypoint-initdb.d/01-create-test-db.sql:ro
     healthcheck:
@@ -48,7 +67,6 @@ services:
       RabbitMq__Queue: taskflow.events
       RabbitMq__DeadLetterExchange: taskflow.events.dlx
       RabbitMq__DeadLetterQueue: taskflow.events.dlq
-      RabbitMq__Consumer__Enabled: "true"
     ports:
       - "8080:8080"
     depends_on:
