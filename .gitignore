@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+**/TestResults/
+.vs/
+.idea/
+*.user
+*.suo
+.env
+.env.*
+!.env.example
+appsettings.Development.json
+secrets.json
+coverage/
+.DS_Store
+Thumbs.db
