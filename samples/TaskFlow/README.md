@@ -1,25 +1,26 @@
-# TaskFlow: Clean Architecture + PostgreSQL sample
+# TaskFlow: Clean Architecture + PostgreSQL + RabbitMQ
 
-TaskFlow is a .NET 8 backend demonstrating maintainable architecture, EF Core persistence, PostgreSQL, Docker Compose, unit tests, PostgreSQL-backed integration tests and a transactional outbox.
+TaskFlow is a .NET 8 backend demonstrating Clean Architecture, EF Core persistence, PostgreSQL, a transactional outbox, durable RabbitMQ publishing, Docker Compose and automated tests.
 
 ## Architecture
 
 ~~~text
-TaskFlow.Api
-   | HTTP endpoints / composition root
+HTTP API
+   |
    v
-TaskFlow.Application
-   | use cases + repository / messaging ports
+Application use case ---> Domain aggregate
+   |
    v
-TaskFlow.Domain
-   | Task aggregate and business invariants
-
-TaskFlow.Infrastructure
-   | EF Core + Npgsql + PostgreSQL + outbox dispatcher
-   +------------------------------> Application / Domain
+PostgreSQL transaction
+   | task update + outbox record
+   v
+Outbox Dispatcher
+   |
+   v
+RabbitMQ topic exchange ---> durable taskflow.events queue
 ~~~
 
-The dependency direction points inward. Infrastructure implements the ports defined by Application.
+The Application layer defines the publisher port. Infrastructure implements it with RabbitMQ.Client. The API and Application layers do not depend on RabbitMQ types.
 
 ## Run the complete stack
 
@@ -31,12 +32,21 @@ From the repository root:
 docker compose -f samples/TaskFlow/compose.yaml up --build
 ~~~
 
-API:
+Services:
+- API: http://localhost:8080
 - Liveness: http://localhost:8080/health/live
 - Readiness: http://localhost:8080/health/ready
+- RabbitMQ Management UI: http://localhost:15672
+- RabbitMQ AMQP: localhost:5672
+
+Local RabbitMQ credentials: `taskflow / taskflow`. These are development-only credentials.
+
+API examples:
 - List tasks: GET http://localhost:8080/api/tasks
 - Create task: POST http://localhost:8080/api/tasks with JSON body `{"title":"Review an execution plan"}`
 - Complete task: POST http://localhost:8080/api/tasks/{id}/complete
+
+Completing a task writes its state change and outbox event in one PostgreSQL transaction. The background dispatcher publishes the JSON event to the durable `taskflow.events` topic exchange. RabbitMQ confirms the publish before the outbox record is marked processed.
 
 Stop the stack:
 
@@ -54,31 +64,46 @@ The credentials in Compose and appsettings are local-demo credentials only. Do n
 
 ## Run tests
 
-Unit tests need no database:
+Unit and architecture tests need no external services:
 
 ~~~bash
 dotnet test samples/TaskFlow/TaskFlow.sln --filter FullyQualifiedName~TaskFlow.Tests
 ~~~
 
-Integration tests require a PostgreSQL database. Start the Compose database, then set a connection string for a dedicated disposable test database:
+The integration test suite requires PostgreSQL and RabbitMQ. Start both services:
 
-PowerShell:
-
-~~~powershell
-docker compose -f samples/TaskFlow/compose.yaml up -d postgres
-$env:TASKFLOW_TEST_CONNECTION="Host=localhost;Port=5432;Database=taskflow_test;Username=taskflow;Password=taskflow"
-dotnet test samples/TaskFlow/TaskFlow.sln
+~~~bash
+docker compose -f samples/TaskFlow/compose.yaml up -d postgres rabbitmq
 ~~~
 
 Bash:
 
 ~~~bash
-docker compose -f samples/TaskFlow/compose.yaml up -d postgres
-export TASKFLOW_TEST_CONNECTION="Host=localhost;Port=5432;Database=taskflow;Username=taskflow;Password=taskflow"
+export TASKFLOW_TEST_CONNECTION="Host=localhost;Port=5432;Database=taskflow_test;Username=taskflow;Password=taskflow"
+export TASKFLOW_RABBITMQ_URI="amqp://taskflow:taskflow@localhost:5672/%2f"
 dotnet test samples/TaskFlow/TaskFlow.sln
 ~~~
 
-The integration fixture applies migrations and clears the sample tables before each test. Never point it at a database containing data you need to keep.
+PowerShell:
+
+~~~powershell
+$env:TASKFLOW_TEST_CONNECTION="Host=localhost;Port=5432;Database=taskflow_test;Username=taskflow;Password=taskflow"
+$env:TASKFLOW_RABBITMQ_URI="amqp://taskflow:taskflow@localhost:5672/%2f"
+dotnet test samples/TaskFlow/TaskFlow.sln
+~~~
+
+The integration fixture applies migrations and clears the sample tables before each API test. Never point it at a database containing data you need to keep. The RabbitMQ publisher integration test declares an isolated exchange and queue, publishes an event, and verifies the broker-delivered message properties and body.
+
+## Configuration
+
+| Setting | Default |
+|---|---|
+| `RabbitMq:Uri` | `amqp://guest:guest@localhost:5672/%2f` |
+| `RabbitMq:Exchange` | `taskflow.events` |
+| `RabbitMq:Queue` | `taskflow.events` |
+| `Outbox:Enabled` | `false` in appsettings; enabled in Compose |
+
+Use environment variables or a secret manager for deployed environments. Do not commit real broker credentials.
 
 ## Database migrations
 
@@ -94,15 +119,15 @@ dotnet ef migrations add DescriptiveMigrationName \
 
 Review generated migration code before applying it. In production, apply schema changes in a controlled deployment/migration job rather than concurrently from every API replica.
 
-## Outbox behavior
+## Delivery guarantees
 
-Completing a task writes the task state and a `task.completed` outbox record in one EF Core save/transaction. The optional hosted dispatcher is enabled in Compose. Its default publisher is a logging adapter for demonstration; replace it with a broker adapter for real cross-service delivery. The pattern is at-least-once, so consumers must be idempotent.
+RabbitMQ exchange and queue are durable; messages are persistent; the publisher waits for broker confirms. The outbox remains at-least-once: a crash after broker confirmation but before the PostgreSQL processed marker commits can cause a duplicate. The sample publisher includes the outbox ID as AMQP `MessageId`; consumers must deduplicate it. A consumer implementation is not included yet.
 
 ## Project map
 
 - `src/TaskFlow.Domain`: task aggregate and invariants
-- `src/TaskFlow.Application`: use cases, DTOs and persistence/messaging ports
-- `src/TaskFlow.Infrastructure`: EF Core, Npgsql, migrations and outbox worker
+- `src/TaskFlow.Application`: use cases and persistence/messaging ports
+- `src/TaskFlow.Infrastructure`: EF Core, Npgsql, RabbitMQ publisher and outbox worker
 - `src/TaskFlow.Api`: HTTP endpoints and composition root
-- `tests/TaskFlow.Tests`: unit tests
-- `tests/TaskFlow.IntegrationTests`: HTTP + PostgreSQL integration tests
+- `tests/TaskFlow.Tests`: unit and architecture tests
+- `tests/TaskFlow.IntegrationTests`: PostgreSQL API and RabbitMQ broker integration tests
