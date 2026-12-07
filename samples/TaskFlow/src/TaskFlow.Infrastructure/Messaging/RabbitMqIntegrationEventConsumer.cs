@@ -28,7 +28,7 @@ public sealed class RabbitMqIntegrationEventConsumer(
         await EnsureInboxTableAsync(stoppingToken);
 
         _channel = connection.CreateModel();
-        _channel.BasicQos(0, prefetchCount: 10, global: false);
+        _channel.BasicQos(0, prefetchCount: 1, global: false);
         _channel.ConfirmSelect();
         _channel.ExchangeDeclare(_exchange, ExchangeType.Topic, durable: true);
         _channel.QueueDeclare(_queue, durable: true, exclusive: false, autoDelete: false);
@@ -140,8 +140,7 @@ public sealed class RabbitMqIntegrationEventConsumer(
                 logger.LogInformation("Handling task.completed payload: {Payload}", payload);
                 break;
             default:
-                logger.LogWarning("No handler registered for integration event {EventType}.", eventType);
-                break;
+                throw new InvalidOperationException($"No handler is registered for integration event '{eventType}'.");
         }
 
         await transaction.CommitAsync(cancellationToken);
