@@ -58,18 +58,19 @@ public sealed class RabbitMqIntegrationEventConsumer(
 
     private async Task ProcessDeliveryAsync(BasicDeliverEventArgs delivery, CancellationToken cancellationToken)
     {
+        var body = delivery.Body.ToArray();
         try
         {
             var messageId = delivery.BasicProperties.MessageId;
             if (!Guid.TryParse(messageId, out var eventId))
             {
-                await SendToDeadLetterAsync(delivery, "missing-or-invalid-message-id");
+                await SendToDeadLetterAsync(delivery, "missing-or-invalid-message-id", body);
                 _channel!.BasicAck(delivery.DeliveryTag, multiple: false);
                 return;
             }
 
             var eventType = delivery.BasicProperties.Type ?? delivery.RoutingKey;
-            var payload = Encoding.UTF8.GetString(delivery.Body.ToArray());
+            var payload = Encoding.UTF8.GetString(body);
 
             var alreadyProcessed = await RecordAndHandleAsync(
                 eventId, eventType, payload, cancellationToken);
@@ -96,7 +97,7 @@ public sealed class RabbitMqIntegrationEventConsumer(
                 var retryCount = GetRetryCount(delivery.BasicProperties);
                 if (retryCount >= MaxRetries)
                 {
-                    await SendToDeadLetterAsync(delivery, "max-retries-exceeded");
+                    await SendToDeadLetterAsync(delivery, "max-retries-exceeded", body);
                     _channel!.BasicAck(delivery.DeliveryTag, multiple: false);
                 }
                 else
@@ -104,7 +105,7 @@ public sealed class RabbitMqIntegrationEventConsumer(
                     var delay = TimeSpan.FromSeconds(Math.Pow(2, retryCount));
                     logger.LogWarning("Waiting {RetryDelay} before retrying message {MessageId}.", delay, delivery.BasicProperties.MessageId);
                     await Task.Delay(delay, cancellationToken);
-                    PublishRetry(delivery, retryCount + 1);
+                    PublishRetry(delivery, retryCount + 1, body);
                     _channel!.BasicAck(delivery.DeliveryTag, multiple: false);
                 }
             }
@@ -156,7 +157,7 @@ public sealed class RabbitMqIntegrationEventConsumer(
         return false;
     }
 
-    private void PublishRetry(BasicDeliverEventArgs delivery, int retryCount)
+    private void PublishRetry(BasicDeliverEventArgs delivery, int retryCount, byte[] body)
     {
         var properties = _channel!.CreateBasicProperties();
         properties.Persistent = true;
@@ -173,7 +174,7 @@ public sealed class RabbitMqIntegrationEventConsumer(
             delivery.RoutingKey,
             mandatory: true,
             basicProperties: properties,
-            body: delivery.Body);
+            body: body);
         if (!_channel.WaitForConfirms(TimeSpan.FromSeconds(5)))
         {
             throw new InvalidOperationException("RabbitMQ did not confirm retry publish.");
@@ -182,7 +183,7 @@ public sealed class RabbitMqIntegrationEventConsumer(
             properties.MessageId, retryCount, MaxRetries);
     }
 
-    private async Task SendToDeadLetterAsync(BasicDeliverEventArgs delivery, string reason)
+    private async Task SendToDeadLetterAsync(BasicDeliverEventArgs delivery, string reason, byte[] body)
     {
         var properties = _channel!.CreateBasicProperties();
         properties.Persistent = true;
