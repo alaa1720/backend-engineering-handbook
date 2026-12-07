@@ -12,7 +12,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16-alpine
@@ -27,8 +27,21 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      rabbitmq:
+        image: rabbitmq:3.13-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: taskflow
+          RABBITMQ_DEFAULT_PASS: taskflow
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     env:
       TASKFLOW_TEST_CONNECTION: Host=localhost;Port=5432;Database=taskflow_test;Username=taskflow;Password=taskflow
+      TASKFLOW_RABBITMQ_URI: amqp://taskflow:taskflow@localhost:5672/%2f
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -44,7 +57,7 @@ jobs:
       - name: Build
         run: dotnet build samples/TaskFlow/TaskFlow.sln --configuration Release --no-restore
 
-      - name: Run unit and integration tests
+      - name: Run unit, PostgreSQL and RabbitMQ integration tests
         run: dotnet test samples/TaskFlow/TaskFlow.sln --configuration Release --no-build --logger "trx;LogFileName=taskflow-tests.trx"
 
   container:
