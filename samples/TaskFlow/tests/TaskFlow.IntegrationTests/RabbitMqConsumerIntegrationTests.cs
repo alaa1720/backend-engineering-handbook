@@ -85,7 +85,7 @@ public sealed class RabbitMqConsumerIntegrationTests
         finally
         {
             await consumer.StopAsync(CancellationToken.None);
-            await consumer.DisposeAsync();
+            consumer.Dispose();
         }
     }
 
@@ -154,9 +154,16 @@ public sealed class RabbitMqConsumerIntegrationTests
         var timeout = DateTime.UtcNow.AddSeconds(20);
         while (DateTime.UtcNow < timeout)
         {
-            if (await condition())
+            try
             {
-                return;
+                if (await condition())
+                {
+                    return;
+                }
+            }
+            catch (Exception) when (DateTime.UtcNow < timeout)
+            {
+                // The consumer may not have declared its queue yet, or the DLQ may still be empty.
             }
 
             await Task.Delay(100);
