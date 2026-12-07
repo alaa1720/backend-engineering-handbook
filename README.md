@@ -42,8 +42,8 @@ samples/
 ## Roadmap
 
 - [x] Initialize repository and define engineering scope
-- [ ] Add Clean Architecture reference implementation
-- [ ] Add ASP.NET Core sample API with tests
+- [x] Add a first vertical-slice API example and test suite
+- [x] Add ASP.NET Core sample API with tests
 - [ ] Add PostgreSQL and EF Core persistence
 - [ ] Add messaging and transactional outbox example
 - [ ] Add security and observability examples
@@ -51,4 +51,4 @@ samples/
 
 ## License
 
-MIT (to be added with the initial implementation).
+MIT — see [LICENSE](LICENSE).
