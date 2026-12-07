@@ -8,7 +8,7 @@ RUN dotnet publish samples/TaskFlow/src/TaskFlow.Worker/TaskFlow.Worker.csproj \
     --output /app/publish \
     --no-restore
 
-FROM mcr.microsoft.com/dotnet/runtime:8.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app
 COPY --from=build /app/publish .
 ENTRYPOINT ["dotnet", "TaskFlow.Worker.dll"]
