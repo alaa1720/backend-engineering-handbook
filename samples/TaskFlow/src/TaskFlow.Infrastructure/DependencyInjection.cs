@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using RabbitMQ.Client;
 using TaskFlow.Application.Abstractions;
 using TaskFlow.Infrastructure.Messaging;
 using TaskFlow.Infrastructure.Persistence;
@@ -26,7 +27,24 @@ public static class DependencyInjection
         services.AddScoped<IOutboxRepository, OutboxRepository>();
         services.AddScoped<IUnitOfWork>(provider =>
             provider.GetRequiredService<TaskFlowDbContext>());
-        services.AddScoped<IIntegrationEventPublisher, LoggingIntegrationEventPublisher>();
+
+        services.AddSingleton<IConnection>(_ =>
+        {
+            var uri = configuration["RabbitMq:Uri"]
+                ?? "amqp://guest:guest@localhost:5672/%2f";
+
+            var factory = new ConnectionFactory
+            {
+                Uri = new Uri(uri),
+                AutomaticRecoveryEnabled = true,
+                TopologyRecoveryEnabled = true,
+                NetworkRecoveryInterval = TimeSpan.FromSeconds(10)
+            };
+
+            return factory.CreateConnection("TaskFlow");
+        });
+
+        services.AddScoped<IIntegrationEventPublisher, RabbitMqIntegrationEventPublisher>();
 
         if (configuration.GetValue<bool>("Outbox:Enabled"))
         {
