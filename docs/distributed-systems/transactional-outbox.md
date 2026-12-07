@@ -30,9 +30,9 @@ The exchange and queue are durable, and the publisher uses publisher confirms. T
 
 ## Delivery semantics
 
-This is an at-least-once design. If RabbitMQ confirms a message and the process crashes before the processed marker is committed to PostgreSQL, the event can be published again. Consumers must be idempotent, normally by storing processed message IDs in the same transaction as their business update.
+This is an at-least-once design. If RabbitMQ confirms a message and the process crashes before the processed marker is committed to PostgreSQL, the event can be published again. The standalone `TaskFlow.Worker` consumer is idempotent: it inserts the message ID into PostgreSQL's `inbox_messages` table and applies its handler effect in the same transaction. Duplicate IDs are acknowledged without repeating the handler effect.
 
-The sample currently implements the durable publisher and broker integration test. An idempotent consumer is a separate next step; do not assume that a queue consumer is already part of TaskFlow.
+The worker uses manual acknowledgements and a prefetch of one. It applies exponential retry backoff (1, 2, then 4 seconds), confirms each retry publish before acknowledging the original delivery, and sends exhausted or invalid messages to a durable dead-letter queue. If retry/DLQ publishing fails, it requeues the original delivery rather than discarding it. Integration tests cover successful handling, duplicate delivery, poison-event rollback, exhausted retries and invalid message IDs.
 
 ## Local broker
 
@@ -46,9 +46,9 @@ The URI, exchange and queue are configurable through `RabbitMq:Uri`, `RabbitMq:E
 ## Production hardening
 
 - Use bounded batches and a sensible polling interval.
-- Add retry backoff, dead-letter handling and operator replay.
+- Add an operator-controlled dead-letter replay workflow; the sample currently routes messages to the DLQ but does not implement replay.
 - Track age of oldest pending message, publish failures and broker availability.
 - Use a multi-instance-safe claim/lease or row-locking strategy before running multiple dispatchers.
 - Protect payloads from secrets and unnecessary personal data.
 - Version event contracts and retain compatibility during rolling deployments.
-- Implement idempotent consumers using the outbox message ID.
+- Keep business side effects in the same database transaction as the inbox insert; use an outbox for any follow-up external side effects.
