@@ -4,7 +4,7 @@ A code-first handbook for building maintainable backend systems with C# and mode
 
 ## Featured implementation
 
-[TaskFlow](samples/TaskFlow/README.md) is a .NET 8 backend demonstrating Clean Architecture, EF Core + PostgreSQL, a transactional outbox, durable RabbitMQ publishing, Docker Compose and automated tests.
+[TaskFlow](samples/TaskFlow/README.md) is a .NET 8 backend demonstrating Clean Architecture, EF Core + PostgreSQL, a transactional outbox, durable RabbitMQ publishing, an independent idempotent worker, retry/DLQ handling, Docker Compose and automated tests.
 
 ## Handbook topics
 
@@ -37,7 +37,8 @@ samples/TaskFlow/
   src/TaskFlow.Domain/        Business model and invariants
   src/TaskFlow.Application/   Use cases and ports
   src/TaskFlow.Infrastructure/EF Core, PostgreSQL, RabbitMQ and outbox
-  src/TaskFlow.Api/           HTTP and dependency composition
+  src/TaskFlow.Api/           HTTP and API composition
+  src/TaskFlow.Worker/        Independent RabbitMQ consumer process
   tests/                      Unit and integration tests
 .github/workflows/            CI workflows
 ~~~
@@ -63,7 +64,9 @@ samples/TaskFlow/
 - [x] Add durable RabbitMQ publisher with broker confirms
 - [x] Add security, observability and order-processing architecture guides
 - [x] Add CI for build, tests and container image build
-- [ ] Add an idempotent RabbitMQ consumer
+- [x] Add an independent idempotent RabbitMQ consumer with inbox deduplication
+- [x] Add exponential retry backoff and dead-letter handling
+- [x] Test consumer success, duplicate delivery, poison messages and invalid IDs
 - [ ] Add OpenTelemetry exporter and dashboards
 - [x] Add dedicated architecture fitness tests
 
