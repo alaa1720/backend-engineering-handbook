@@ -103,7 +103,7 @@ $env:TASKFLOW_RABBITMQ_URI="amqp://taskflow:taskflow@localhost:5672/%2f"
 dotnet test samples/TaskFlow/TaskFlow.sln
 ~~~
 
-The integration fixture applies migrations and clears the sample tables before each API test. Never point it at a database containing data you need to keep. The RabbitMQ publisher integration test declares an isolated exchange and queue, publishes an event, and verifies the broker-delivered message properties and body. The worker creates its inbox and processed-event tables idempotently at startup. Processing failures are republished with an incremented retry header up to three times; exhausted or invalid messages are published to the durable `taskflow.events.dlq` queue. Retry and dead-letter publishes use publisher confirms before the original delivery is acknowledged.
+The integration fixture applies migrations and clears the sample API tables before each API test. Consumer integration tests use unique RabbitMQ exchanges/queues and unique message IDs. Never point the test suite at a database containing data you need to keep. The RabbitMQ publisher integration test declares an isolated exchange and queue, publishes an event, and verifies the broker-delivered message properties and body. The worker creates its inbox and processed-event tables idempotently at startup. Processing failures are republished with an incremented retry header up to three times, using exponential backoff (1, 2, then 4 seconds); exhausted or invalid messages are published to the durable `taskflow.events.dlq` queue. Retry and dead-letter publishes use publisher confirms before the original delivery is acknowledged.
 
 ## Configuration
 
