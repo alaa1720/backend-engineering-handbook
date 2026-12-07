@@ -40,4 +40,4 @@ app.MapPost("/api/tasks/{id:guid}/complete", (Guid id, TaskService service) =>
 
 app.Run();
 
-public partial class Program;
+public partial class Program { }
